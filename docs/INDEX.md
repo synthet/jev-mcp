@@ -22,6 +22,9 @@ okf_version: 0.1
 - [agent-observability.md](agent-observability.md) — JSONL trace artifacts for agent workflow observability
 - [security.md](security.md) — security model & checklist
 
+## Guides
+- [guides/optional-search-mcp.md](guides/optional-search-mcp.md) — opt-in fff and Graphify MCP setup
+
 ## Project
 - [project/INDEX.md](project/INDEX.md) — project governance index
 - [project/00-backlog-workflow.md](project/00-backlog-workflow.md) — backlog/board contract
