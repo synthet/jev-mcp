@@ -31,7 +31,8 @@ providers: [`.agent/backlog/`](.agent/backlog/README.md).
 
 | Module | Role |
 |--------|------|
-| `src/jev_mcp/mcp_server.py` | stdio MCP adapter and the public tool surface |
+| `src/jev_mcp/mcp_server.py` | MCP adapter, the public tool surface, and the start in stdio or HTTP mode |
+| `src/jev_mcp/http_mode.py` | HTTP mode for many local clients: settings, request guard, stop |
 | `src/jev_mcp/client.py`, `transport.py` | TypeSafe client wrapper, credentials, model pin, bounded response reads |
 | `src/jev_mcp/normalize.py`, `models.py`, `errors.py` | Answer envelopes, published output types, structured errors |
 | `src/jev_mcp/images.py`, `limits.py` | Opt-in images confined to `JEV_IMAGE_ROOTS`; local request and response budgets |

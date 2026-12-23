@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import os
+from functools import partial
 from typing import Any, Protocol
 
 import anyio
@@ -259,9 +260,12 @@ class JevClient:
         allow_images: bool = False,
         long_context: bool = False,
     ) -> dict[str, Any]:
-        validated_state, built, request_model, options = self._prepare(
-            state=state, questions=questions, model=model, images=images,
-            assets=assets, allow_images=allow_images, long_context=long_context,
+        # In a thread, because a slow drive or large images would hold up every other client.
+        validated_state, built, request_model, options = await anyio.to_thread.run_sync(
+            partial(
+                self._prepare, state=state, questions=questions, model=model, images=images,
+                assets=assets, allow_images=allow_images, long_context=long_context,
+            )
         )
         from typesafe_sdk import AsyncTypeSafeClient
 
