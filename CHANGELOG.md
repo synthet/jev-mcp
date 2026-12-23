@@ -6,6 +6,17 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-23
+
+### Fixed
+
+- HTTP mode on Windows: connections that were reset at once closed the port of the server, and nobody
+  could connect until a restart. The server now goes on listening.
+
+### Changed
+
+- Needs uvicorn 0.36 or later.
+
 ## [0.4.0] — 2026-12-23
 
 ### Added
