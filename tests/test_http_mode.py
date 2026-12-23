@@ -27,6 +27,7 @@ from mcp.client.streamable_http import streamable_http_client
 from PIL import Image
 
 import jev_mcp
+from jev_mcp.http_mode import new_event_loop
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "test-bearer"
@@ -379,7 +380,7 @@ def test_a_stop_does_not_wait_for_a_call_that_hangs(server):
     connection.close()
 
 
-def test_connections_that_are_reset_at_once_do_not_close_the_port(server):
+def test_connections_that_are_reset_at_once_do_not_close_the_port(capfd, server):
     # On Windows, Python closes a listening socket after one failed accept.
     at_once = struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0)
     for _ in range(12):
@@ -391,3 +392,42 @@ def test_connections_that_are_reset_at_once_do_not_close_the_port(server):
                 select.select([], [client], [], 0.05)
         assert request(server.port, "GET", "/healthCheck", {}) == (200, "ok")
     assert server.process.poll() is None
+    assert len(capfd.readouterr().err) < 2000, "the log would fill up"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has this event loop")
+@pytest.mark.parametrize("at_once", [True, False])
+def test_a_listener_that_cannot_accept_waits_logs_and_recovers(monkeypatch, caplog, at_once: bool):
+    works = asyncio.IocpProactor.accept
+    tries = 0
+    broken = True
+
+    def accept(proactor, listener):
+        nonlocal tries
+        if not broken:
+            return works(proactor, listener)
+        tries += 1
+        error = OSError(22, "no buffer space", None, 10055)
+        if at_once:
+            raise error
+        attempt = asyncio.get_running_loop().create_future()
+        attempt.set_exception(error)
+        return attempt
+
+    async def serve() -> None:
+        nonlocal broken
+        answered = asyncio.Event()
+        listener = await asyncio.start_server(lambda *_: answered.set(), "127.0.0.1", 0)
+        await asyncio.sleep(1)
+        broken = False
+        _, writer = await asyncio.open_connection(*listener.sockets[0].getsockname())
+        await asyncio.wait_for(answered.wait(), 5)
+        writer.close()
+        listener.close()
+
+    monkeypatch.setattr(asyncio.IocpProactor, "accept", accept)
+    with asyncio.Runner(loop_factory=new_event_loop) as runner:
+        runner.run(serve())
+    assert 3 <= tries <= 15
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    assert "cannot accept connections" in caplog.text

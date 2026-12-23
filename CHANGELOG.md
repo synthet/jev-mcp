@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-23
+
+### Fixed
+
+- HTTP mode on Windows: when the server cannot accept connections at all, it now waits between tries
+  and logs the reason.
+
 ## [0.5.0] — 2026-12-23
 
 ### Added
