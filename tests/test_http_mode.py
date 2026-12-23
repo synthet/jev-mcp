@@ -380,24 +380,33 @@ def test_a_stop_does_not_wait_for_a_call_that_hangs(server):
     connection.close()
 
 
-def test_connections_that_are_reset_at_once_do_not_close_the_port(capfd, server):
+def test_connections_that_are_reset_at_once_do_not_close_the_port(capfd, tmp_path: Path):
     # On Windows, Python closes a listening socket after one failed accept.
     at_once = struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0)
-    for _ in range(12):
-        for _ in range(250):
-            with socket.socket() as client:
-                client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, at_once)
-                client.setblocking(False)
-                client.connect_ex(("127.0.0.1", server.port))
-                select.select([], [client], [], 0.05)
-        assert request(server.port, "GET", "/healthCheck", {}) == (200, "ok")
-    assert server.process.poll() is None
-    assert len(capfd.readouterr().err) < 2000, "the log would fill up"
+    port = free_port()
+    env = http_environment(port, JEV_TOKEN="test-key")
+    # Not from the fixture: what a server from there writes is not seen here.
+    with running([sys.executable, "-c", FAKE_SERVICE], port, env, tmp_path) as process:
+        for _ in range(12):
+            for _ in range(250):
+                with socket.socket() as client:
+                    client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, at_once)
+                    client.setblocking(False)
+                    client.connect_ex(("127.0.0.1", port))
+                    select.select([], [client], [], 0.05)
+            assert request(port, "GET", "/healthCheck", {}) == (200, "ok")
+        assert process.poll() is None
+        written = capfd.readouterr().err
+    assert "session manager started" in written, "the log of the server is here"
+    assert len(written) < 2000, "the log would fill up"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="only Windows has this event loop")
 @pytest.mark.parametrize("at_once", [True, False])
-def test_a_listener_that_cannot_accept_waits_logs_and_recovers(monkeypatch, caplog, at_once: bool):
+@pytest.mark.parametrize("resets", [0, 3])
+def test_a_listener_that_cannot_accept_waits_logs_and_recovers(
+    monkeypatch, caplog, at_once: bool, resets: int
+):
     works = asyncio.IocpProactor.accept
     tries = 0
     broken = True
@@ -407,8 +416,11 @@ def test_a_listener_that_cannot_accept_waits_logs_and_recovers(monkeypatch, capl
         if not broken:
             return works(proactor, listener)
         tries += 1
-        error = OSError(22, "no buffer space", None, 10055)
-        if at_once:
+        # The fault can also start while connections are being reset.
+        reset = tries <= resets
+        text, number = ("a reset", 64) if reset else ("no buffer space", 10055)
+        error = OSError(22, text, None, number)
+        if at_once and not reset:
             raise error
         attempt = asyncio.get_running_loop().create_future()
         attempt.set_exception(error)
@@ -428,6 +440,6 @@ def test_a_listener_that_cannot_accept_waits_logs_and_recovers(monkeypatch, capl
     monkeypatch.setattr(asyncio.IocpProactor, "accept", accept)
     with asyncio.Runner(loop_factory=new_event_loop) as runner:
         runner.run(serve())
-    assert 3 <= tries <= 15
+    assert 3 <= tries - resets <= 15
     assert [record.levelname for record in caplog.records] == ["WARNING"]
-    assert "cannot accept connections" in caplog.text
+    assert "no buffer space" in caplog.text

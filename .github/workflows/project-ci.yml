@@ -34,6 +34,7 @@ jobs:
     name: HTTP mode on Windows / Python ${{ matrix.python }}
     runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
         # The HTTP mode uses internal parts of asyncio there, so run the oldest and the newest.
         python: ["3.11", "3.14"]
