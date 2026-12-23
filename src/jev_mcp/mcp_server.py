@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import sys
 from collections.abc import Callable
+from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
-from mcp.types import ToolAnnotations
+from mcp.types import Icon, ToolAnnotations
 from pydantic import Field
 
 from .client import JevClient, default_model, default_timeout, resolve_api_key
@@ -57,13 +59,24 @@ Instructions = Annotated[
 ]
 
 
+def _icon() -> Icon:
+    """The icon of this server, for the server info. It is embedded, so a client needs no download.
+
+    It names no sizes, because some versions of Cursor refused a server that did.
+    """
+    image = base64.b64encode(resources.files("jev_mcp").joinpath("icon.png").read_bytes())
+    return Icon(src=f"data:image/png;base64,{image.decode()}", mime_type="image/png")
+
+
 def create_server(
     *,
     client: JevClient | None = None,
     client_factory: Callable[[], JevClient] | None = None,
     max_response_bytes: int = 512_000,
 ) -> MCPServer:
-    mcp = MCPServer("jev-mcp", version=version("jev-mcp"), instructions=INSTRUCTIONS)
+    mcp = MCPServer(
+        "jev-mcp", version=version("jev-mcp"), instructions=INSTRUCTIONS, icons=[_icon()]
+    )
 
     def get_client() -> JevClient:
         if client is not None:
