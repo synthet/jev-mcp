@@ -3,16 +3,22 @@
 from __future__ import annotations
 
 import json
+import os
+import sys
 from collections.abc import Callable
 from importlib.metadata import version
+from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from .client import JevClient
+from .client import JevClient, default_model, default_timeout, resolve_api_key
+from .dotenv_util import ENV_FILE_POINTERS, load_credential_env, service_settings
 from .errors import JevMcpError, error
+from .http_mode import http_settings, run_http
+from .images import MAX_TOTAL_BYTES
 from .models import ToolEnvelope
 from .packs import PACKS
 
@@ -32,6 +38,8 @@ INSTRUCTIONS = (
     "Box requires 1.14+. Box always returns a box; gate optional targets with a Noul "
     "presence question in host code. long_context=true enables bounded larger text requests."
 )
+# The images of one request as base64, and the longest text next to them.
+MAX_BODY_BYTES = MAX_TOTAL_BYTES * 4 // 3 + 8 * 1024 * 1024
 Images = Annotated[
     dict[str, str] | None,
     Field(description=(
@@ -217,17 +225,48 @@ def create_server(
     return mcp
 
 
+def _project_root() -> Path:
+    source_root = Path(__file__).resolve().parents[1]
+    return source_root.parent if source_root.name == "src" else Path.cwd()
+
+
 def run_stdio(
     *,
     client: JevClient | None = None,
     client_factory: Callable[[], JevClient] | None = None,
 ) -> None:
-    from pathlib import Path
-
-    from .dotenv_util import load_credential_env
-
-    source_root = Path(__file__).resolve().parents[1]
-    project_root = source_root.parent if source_root.name == "src" else Path.cwd()
-    load_credential_env(project_root=project_root)
+    load_credential_env(project_root=_project_root())
     server = create_server(client=client, client_factory=client_factory)
     server.run(transport="stdio")
+
+
+def _http_client() -> JevClient:
+    env = service_settings()
+    return JevClient(
+        api_key=resolve_api_key(env),
+        model=default_model(env),
+        timeout_seconds=default_timeout(env),
+    )
+
+
+def run_server(*, project_root: Path | None = None) -> None:
+    """Serve one client over stdio, or many over HTTP when ``JEV_MCP_TRANSPORT=http``.
+
+    ``project_root`` is a folder whose ``.env`` file counts first in stdio mode.
+    """
+    try:
+        # Before any .env file is loaded.
+        settings = http_settings("JEV_MCP")
+        if settings:
+            for pointer in ENV_FILE_POINTERS:
+                raw = os.environ.get(pointer)
+                if raw and not Path(raw).is_absolute():
+                    raise ValueError(f"{pointer} must be a full path in HTTP mode.")
+    except ValueError as exc:
+        sys.exit(f"jev-mcp: {exc}")
+    if settings:
+        server = create_server(client_factory=_http_client)
+        run_http(server, settings, max_body_bytes=MAX_BODY_BYTES)
+        return
+    load_credential_env(project_root=project_root or _project_root())
+    run_stdio()

@@ -523,11 +523,12 @@ wheels = [
 
 [[package]]
 name = "jev-mcp"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
     { name = "typesafe-sdk" },
+    { name = "uvicorn" },
 ]
 
 [package.optional-dependencies]
@@ -560,6 +561,7 @@ requires-dist = [
     { name = "pyyaml", marker = "extra == 'dev'", specifier = ">=6,<7" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11,<1" },
     { name = "typesafe-sdk", specifier = ">=0.7.5,<1" },
+    { name = "uvicorn", specifier = ">=0.31.1,<1" },
 ]
 provides-extras = ["vision", "evaluation", "dev"]
 

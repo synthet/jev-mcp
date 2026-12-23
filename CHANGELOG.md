@@ -6,6 +6,23 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-23
+
+### Added
+
+- HTTP mode (`JEV_MCP_TRANSPORT=http`): one process on `127.0.0.1` serves many local clients. It needs
+  a bearer, checks `Host` and `Origin`, and keeps nothing between calls. stdio stays the default.
+- In HTTP mode the API key file is read for each call, and no `.env` file is taken from the working
+  directory or the project folder.
+
+### Changed
+
+- Images are read and checked in a worker thread, so they do not hold up other calls.
+
+### Fixed
+
+- A `.env` file that starts with a byte order mark no longer loses its first key.
+
 ### Removed
 
 - `engineering/`: the jev-engineering decision layer and permission gate now live in their own

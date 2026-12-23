@@ -35,6 +35,28 @@ Install optional support with `uv sync --extra dev --extra evaluation`.
 `jev-mcp vision prepare|run|evaluate` provides preparation, offline validation and metrics;
 paid runs require explicit live/export options and a sample limit.
 
+### HTTP mode: one process for all sessions
+
+By default every client starts its own copy over stdio. In HTTP mode one process serves many clients
+on this computer. It is meant for a gateway that starts the server and gives it these variables:
+
+| Variable | Meaning |
+|---|---|
+| `JEV_MCP_TRANSPORT` | `http` turns the mode on. The default is `stdio` |
+| `JEV_MCP_PORT` | The port on `127.0.0.1` |
+| `JEV_MCP_TOKEN` | The bearer that every request must have. Without it the server does not start |
+| `JEV_MCP_HOST` | Optional. Only `127.0.0.1` is accepted |
+
+The MCP path is `/mcp`. `/healthCheck` answers `ok` without a bearer. Two things differ from stdio:
+
+- The API key comes from the process environment or from the file that `JEV_ENV_FILE` names with its
+  full path. The file is read for each call, so a changed key counts at once. No other `.env` file is
+  read.
+- Such a file can only set `JEV_TOKEN`, `TYPESAFE_API_KEY`, `JEV_MODEL` and `JEV_TIMEOUT_SECONDS`.
+  `JEV_IMAGE_ROOTS` and the variables above count only in the process environment.
+
+The [security model](docs/security.md) says what is refused.
+
 ### Workstation MCP (user-level)
 
 Wire `jev-rw-systemone` into Claude Code, Claude Desktop, Cursor, Codex, Gemini, and Antigravity,
