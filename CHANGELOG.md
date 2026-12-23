@@ -6,6 +6,13 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-23
+
+### Added
+
+- The server returns its icon in the server info (`icons`, MCP specification 2025-11-25), so clients can
+  show it.
+
 ## [0.4.1] — 2026-12-23
 
 ### Fixed

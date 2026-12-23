@@ -322,8 +322,18 @@ def test_a_request_is_refused_before_its_body_arrives(server):
         assert connection.recv(100).startswith(b"HTTP/1.1 401")
 
 
+def check_icon(client: Client) -> None:
+    [icon] = client.server_info.icons
+    kind, image = icon.src.split(",", 1)
+    assert (kind, icon.mime_type, icon.sizes) == ("data:image/png;base64", "image/png", None)
+    assert base64.b64decode(image) == Path(jev_mcp.__file__).with_name("icon.png").read_bytes()
+    # Newer clients get the server info with every answer.
+    assert len(icon.src) < 2000
+
+
 async def test_http_offers_the_same_as_stdio(server):
     async def offer(client: Client) -> tuple:
+        check_icon(client)
         resources = (await client.list_resources()).resources
         return (
             client.instructions,
