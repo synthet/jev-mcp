@@ -7,9 +7,11 @@ import base64
 import http.client
 import json
 import os
+import select
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -365,3 +367,17 @@ def test_a_stop_does_not_wait_for_a_call_that_hangs(server):
     # Well below the 60 seconds of the call, and below the 5 seconds a supervisor would wait.
     server.process.wait(5)
     connection.close()
+
+
+def test_connections_that_are_reset_at_once_do_not_close_the_port(server):
+    # On Windows, Python closes a listening socket after one failed accept.
+    at_once = struct.pack("hh" if sys.platform == "win32" else "ii", 1, 0)
+    for _ in range(12):
+        for _ in range(250):
+            with socket.socket() as client:
+                client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, at_once)
+                client.setblocking(False)
+                client.connect_ex(("127.0.0.1", server.port))
+                select.select([], [client], [], 0.05)
+        assert request(server.port, "GET", "/healthCheck", {}) == (200, "ok")
+    assert server.process.poll() is None
