@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -323,11 +324,16 @@ def test_a_request_is_refused_before_its_body_arrives(server):
         assert connection.recv(100).startswith(b"HTTP/1.1 401")
 
 
+# The picture from the Synth icon family.
+ICON = "a1f5ea88c4461bc3949891e472a2e08c419c63bbbe5e9829dc8ece178e38a2b4"
+
+
 def check_icon(client: Client) -> None:
     [icon] = client.server_info.icons
     kind, image = icon.src.split(",", 1)
     assert (kind, icon.mime_type, icon.sizes) == ("data:image/png;base64", "image/png", None)
-    assert base64.b64decode(image) == Path(jev_mcp.__file__).with_name("icon.png").read_bytes()
+    assert hashlib.sha256(base64.b64decode(image)).hexdigest() == ICON
+    assert not list(Path(jev_mcp.__file__).parent.glob("*.png")), "a package can miss it"
     # Newer clients get the server info with every answer.
     assert len(icon.src) < 2000
 

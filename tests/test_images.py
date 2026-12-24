@@ -103,6 +103,7 @@ class FakeImageSdk:
 
 def _payload(raw: Any) -> dict[str, Any]:
     value = raw.structured_content
+    assert raw.is_error is not value["ok"]
     return value["result"] if set(value) == {"result"} else value
 
 

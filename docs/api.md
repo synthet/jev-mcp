@@ -12,6 +12,7 @@ okf_version: 0.1
 
 All five tools return `{ok: true, result: {model, usage, answers}}` or a sanitized
 `{ok: false, error: {code, message, details, retryable, next_steps}}` envelope.
+A failed call also has `isError: true` in the MCP result.
 Usage is returned token usage or `null`; unavailable confidence remains `null`.
 
 | Tool | Required parameters | Additional parameter |

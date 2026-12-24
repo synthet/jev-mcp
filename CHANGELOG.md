@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-12-23
+
+### Changed
+
+- A failed tool call now has `isError: true` in the MCP result. Its text and its `ok`/`error` envelope are the
+  same as before.
+- The icon is part of the source code, so a package without the image file no longer stops the start.
+
 ## [0.5.1] — 2026-12-23
 
 ### Fixed

@@ -68,6 +68,9 @@ def _unwrap(payload: Any) -> dict[str, Any]:
     import json
 
     value = getattr(payload, "structured_content", None)
+    # In every test: a client can rely on the mark, and the text says the same.
+    assert payload.is_error is not value["ok"]
+    assert json.loads(payload.content[0].text) == value
     if isinstance(value, dict) and set(value) == {"result"}:
         value = value["result"]
     if isinstance(value, str):
@@ -189,6 +192,7 @@ def test_missing_credential_on_client_construct(monkeypatch):
     ("jev_choice", {"instructions": "Choose", "criteria": {"a": None}}),
     ("jev_score", {"instructions": "Score", "criteria": ["low", "high"]}),
     ("jev_noul", {"instructions": "Yes?"}),
+    ("jev_box", {"instructions": "Where?"}),
     ("jev_system_one", {"questions": {"q": {"type": "noul", "instructions": "Yes?"}}}),
 ])
 async def test_missing_credential_is_structured_at_tool_boundary(monkeypatch, tool, arguments):
