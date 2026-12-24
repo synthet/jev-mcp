@@ -64,6 +64,17 @@ class FakeSdk:
         )
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "arguments"), [
+    ("jev_noul", {}),
+    ("jev_noul", {"state": "x", "instructions": "Yes?", "allow_images": {"not": "a bool"}}),
+    ("no_such_tool", {}),
+])
+async def test_calls_that_reach_no_tool_have_the_mark_of_mcp(name: str, arguments: dict[str, Any]):
+    async with Client(create_server(client=JevClient(api_key="test-key"))) as client:
+        assert (await client.call_tool(name, arguments)).is_error is True
+
+
 def _unwrap(payload: Any) -> dict[str, Any]:
     import json
 
