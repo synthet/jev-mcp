@@ -2,24 +2,23 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import os
 import sys
 from collections.abc import Callable
-from importlib import resources
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
-from mcp.types import Icon, ToolAnnotations
+from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
 from pydantic import Field
 
 from .client import JevClient, default_model, default_timeout, resolve_api_key
 from .dotenv_util import ENV_FILE_POINTERS, load_credential_env, service_settings
 from .errors import JevMcpError, error
 from .http_mode import http_settings, run_http
+from .icon import PNG
 from .images import MAX_TOTAL_BYTES
 from .models import ToolEnvelope
 from .packs import PACKS
@@ -64,8 +63,15 @@ def _icon() -> Icon:
 
     It names no sizes, because some versions of Cursor refused a server that did.
     """
-    image = base64.b64encode(resources.files("jev_mcp").joinpath("icon.png").read_bytes())
-    return Icon(src=f"data:image/png;base64,{image.decode()}", mime_type="image/png")
+    return Icon(src=f"data:image/png;base64,{PNG}", mime_type="image/png")
+
+
+def _failed(payload: ToolEnvelope) -> CallToolResult:
+    """The same answer as before, with the mark of MCP that tells a client that the call failed."""
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    return CallToolResult(
+        content=[TextContent(type="text", text=text)], structured_content=payload, is_error=True,
+    )
 
 
 def create_server(
@@ -85,7 +91,7 @@ def create_server(
             return client_factory()
         return JevClient()
 
-    async def result(**kwargs: Any) -> ToolEnvelope:
+    async def result(**kwargs: Any) -> Any:
         try:
             try:
                 payload: ToolEnvelope = {
@@ -114,7 +120,7 @@ def create_server(
                     "next_steps": [],
                 },
             }
-        return payload
+        return payload if payload["ok"] else _failed(payload)
 
     @mcp.tool(annotations=ANNOTATIONS)
     async def jev_choice(

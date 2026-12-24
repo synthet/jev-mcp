@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jev-mcp"
-version = "0.5.1"
+version = "0.6.0"
 description = "MCP server exposing TypeSafe Jev judgments to AI agents"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -31,9 +31,6 @@ jev-mcp = "jev_mcp.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-jev_mcp = ["icon.png"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

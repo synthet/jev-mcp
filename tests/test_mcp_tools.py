@@ -64,10 +64,24 @@ class FakeSdk:
         )
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("name", "arguments"), [
+    ("jev_noul", {}),
+    ("jev_noul", {"state": "x", "instructions": "Yes?", "allow_images": {"not": "a bool"}}),
+    ("no_such_tool", {}),
+])
+async def test_calls_that_reach_no_tool_have_the_mark_of_mcp(name: str, arguments: dict[str, Any]):
+    async with Client(create_server(client=JevClient(api_key="test-key"))) as client:
+        assert (await client.call_tool(name, arguments)).is_error is True
+
+
 def _unwrap(payload: Any) -> dict[str, Any]:
     import json
 
     value = getattr(payload, "structured_content", None)
+    # In every test: a client can rely on the mark, and the text says the same.
+    assert payload.is_error is not value["ok"]
+    assert json.loads(payload.content[0].text) == value
     if isinstance(value, dict) and set(value) == {"result"}:
         value = value["result"]
     if isinstance(value, str):
@@ -189,6 +203,7 @@ def test_missing_credential_on_client_construct(monkeypatch):
     ("jev_choice", {"instructions": "Choose", "criteria": {"a": None}}),
     ("jev_score", {"instructions": "Score", "criteria": ["low", "high"]}),
     ("jev_noul", {"instructions": "Yes?"}),
+    ("jev_box", {"instructions": "Where?"}),
     ("jev_system_one", {"questions": {"q": {"type": "noul", "instructions": "Yes?"}}}),
 ])
 async def test_missing_credential_is_structured_at_tool_boundary(monkeypatch, tool, arguments):
