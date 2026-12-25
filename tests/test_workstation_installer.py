@@ -75,3 +75,20 @@ def test_dry_run_does_not_create_files_or_directories(tmp_path, monkeypatch):
     assert installer.upsert_json_mcp(path, create=True, dry_run=True)
     installer.upsert_codex_toml(tmp_path / "codex" / "config.toml", dry_run=True)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_new_project_cursor_config_starts_the_server_once(tmp_path, monkeypatch):
+    template = Path(__file__).resolve().parents[1] / ".cursor/mcp.example.json"
+    assert installer.TEMPLATE_KEY in json.loads(template.read_text(encoding="utf-8"))["mcpServers"]
+    (tmp_path / ".cursor").mkdir()
+    (tmp_path / ".cursor/mcp.example.json").write_bytes(template.read_bytes())
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr(installer, "ROOT", tmp_path)
+    monkeypatch.setattr(installer, "TARGET_PROJECTS", [])
+    monkeypatch.setattr(installer, "mcp_entry", lambda: {"command": "uv", "args": []})
+    monkeypatch.setattr(installer, "write_skill", lambda dest: None)
+    monkeypatch.setattr(installer.pathlib.Path, "home", lambda: home)
+    assert installer.main() == 0
+    data = json.loads((tmp_path / ".cursor/mcp.json").read_text(encoding="utf-8"))
+    assert list(data["mcpServers"]) == [installer.SERVER_KEY]
