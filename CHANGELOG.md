@@ -6,6 +6,12 @@ All notable changes to this project are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-12-25
+
+### Changed
+
+- The icon in the server info is the new balance mark, drawn sharp for small sizes.
+
 ## [0.6.0] — 2026-12-23
 
 ### Changed
