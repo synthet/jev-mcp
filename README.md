@@ -1,3 +1,5 @@
+<img src="assets/icon-256.png" width="96" height="96" alt="Jev MCP icon">
+
 # Jev MCP
 
 MCP server exposing TypeSafe Jev (System One) judgments to AI agents.
@@ -66,8 +68,8 @@ and install the portable `jev-mcp` skill into active sibling projects:
 python scripts/install_jev_mcp_workstation.py
 ```
 
-Requires `uv` on PATH. The installer points `JEV_ENV_FILE` at a local `.env` when found
-(project `.env` or the sibling `synthet-llm-wiki/.env`) and never writes the API key into config
+Requires `uv` on PATH. The installer points `JEV_ENV_FILE` at the project's
+`.env`, warns when that file is missing, and never writes the API key into config
 files. Reload MCP in each client after running. Canonical skill: `.claude/skills/jev-mcp/`.
 
 Agent scaffolding lives in `.claude/`, `.cursor/`, `.agents/`, `.codex/`, `.agent/`, and
