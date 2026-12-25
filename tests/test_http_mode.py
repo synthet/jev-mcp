@@ -325,7 +325,7 @@ def test_a_request_is_refused_before_its_body_arrives(server):
 
 
 # The picture from the Synth icon family.
-ICON = "a1f5ea88c4461bc3949891e472a2e08c419c63bbbe5e9829dc8ece178e38a2b4"
+ICON = "0e432a7b8df5443a16458a970f90195f7995d81d3485e76ac22a70845292ba0a"
 
 
 def check_icon(client: Client) -> None:
