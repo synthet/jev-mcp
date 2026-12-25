@@ -67,7 +67,7 @@ Optional search servers (fff, Graphify): [setup guide](docs/guides/optional-sear
 <!-- BEGIN MCP TOOL INVENTORY -->
 | Server (example key) | Tools (when connected) | Notes |
 |----------------------|------------------------|-------|
-| `jev-rw-systemone` | `jev_choice`, `jev_score`, `jev_noul`, `jev_system_one`, `jev_box` | TypeSafe System One; set `JEV_TOKEN`; see `.mcp.json` |
+| `jev-rw-systemone` | `jev_choice`, `jev_score`, `jev_noul`, `jev_system_one`, `jev_box` | TypeSafe System One; set `JEV_TOKEN`; `.mcp.json` and `.cursor/mcp.example.json` name this checkout's own copy `jev-rw-dev` |
 | `fff-mcp` / `jev-fff` | `ffgrep`, `fffind`, `fff-multi-grep` | Opt-in; see `.cursor/mcp.example.json` |
 | `graphify-mcp` / `jev-graphify` | `query_graph`, `get_node`, `get_neighbors`, `shortest_path`, … | Opt-in; needs `graphify-out/graph.json`; see `_examples.proj-ro-graphify` |
 <!-- END MCP TOOL INVENTORY -->

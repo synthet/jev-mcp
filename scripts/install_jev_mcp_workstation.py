@@ -21,6 +21,7 @@ ROOT = pathlib.Path(
 # Sibling checkouts live next to this repo unless JEV_PROJECTS_ROOT says otherwise.
 PROJECTS_ROOT = pathlib.Path(os.environ.get("JEV_PROJECTS_ROOT") or ROOT.parent).resolve()
 SERVER_KEY = "jev-rw-systemone"
+TEMPLATE_KEY = "jev-rw-dev"  # the same server in .cursor/mcp.example.json
 SCRIPT = ROOT / "scripts" / "run_jev_mcp.py"
 SKILL_NAME = "jev-mcp"
 CANONICAL_SKILL = ROOT / ".claude" / "skills" / SKILL_NAME / "SKILL.md"
@@ -228,6 +229,7 @@ def main() -> int:
             if example.exists()
             else {"mcpServers": {}}
         )
+        data.get("mcpServers", {}).pop(TEMPLATE_KEY, None)
     data.setdefault("mcpServers", {})[SERVER_KEY] = mcp_entry()
     proj_cursor.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(f"OK project cursor mcp -> {proj_cursor}")
