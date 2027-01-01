@@ -22,8 +22,13 @@ including inside text. Unknown, malformed and unused references are rejected.
 The earlier `images` local-path map remains supported; pass only one asset map.
 
 Local files require `JEV_IMAGE_ROOTS`: absolute allowed directories separated by `;` on Windows
-and `:` elsewhere. Paths must be absolute and resolve inside a configured root, including
-symlinks and junctions. Without roots, local files are disabled; base64 assets still work.
+and `:` elsewhere. Paths must be absolute and start with a configured root, written as in
+`JEV_IMAGE_ROOTS` or as its real location. Symlinks and junctions below it are followed only while
+they stay inside a root. Without roots, local files are disabled; base64 assets still work.
+Network paths (`\\server\share`) and device paths are refused before anything opens them, and do not
+count as roots either. Copy such images to a local folder, or send them as base64.
+A drive letter that is mapped to a share counts as local, so list one only if you trust the share.
+Every path that cannot be used gives the same error, whether the file is missing or not allowed.
 Every image request separately requires `allow_images=true`. The server sends only the
 documented `TypeSafe-Danger-Zone-Images: true` header, never arbitrary caller headers.
 

@@ -10,6 +10,19 @@ All notable changes to this project are documented here. Format follows
 
 - `mcp-gateway.json` tells a local MCP gateway how to start this server for all clients.
 
+### Changed
+
+- An image path must start with a folder in `JEV_IMAGE_ROOTS`, as written there or as its real location.
+  A path that reaches the folder through a link outside of it is now refused.
+
+### Security
+
+- Image paths on the network and device paths are refused before anything opens them, also as folders in
+  `JEV_IMAGE_ROOTS` and as targets of links. Opening one could show the Windows sign-in to a foreign server.
+- A missing and a forbidden image file give the same error.
+- Wrongly typed `images` entries get one short error. Before, 15 MiB of them took 2.3 GB of memory and gave
+  an answer of 270 MB.
+
 ## [0.6.1] — 2026-12-25
 
 ### Changed

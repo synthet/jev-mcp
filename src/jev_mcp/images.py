@@ -6,6 +6,8 @@ import binascii
 import json
 import os
 import re
+import stat
+import sys
 import warnings
 from dataclasses import dataclass
 from io import BytesIO
@@ -21,9 +23,13 @@ MIN_SIDE, MAX_SIDE = 280, 1568
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
 MAX_TOTAL_BYTES = 32 * 1024 * 1024
 MAX_IMAGES = 16
+MAX_LINKS = 40
 ALIAS = re.compile(r"[A-Za-z0-9_-]{1,64}")
 PLACEHOLDER = re.compile(r"\{\{image:([A-Za-z0-9_-]{1,64})\}\}")
 IMAGE_MODEL = re.compile(r"jev-(\d+)\.(\d+)\.\d+")
+DRIVE = re.compile(r"[A-Za-z]:[\\/]")
+# Set in the tag of every kind of link on Windows, such as a symlink or a junction.
+NAME_SURROGATE = 0x20000000
 
 
 @dataclass(frozen=True)
@@ -46,9 +52,59 @@ def pillow():
 
 
 def image_roots(environ: dict[str, str] | None = None) -> list[Path]:
+    """The allowed folders as they are configured. Network paths do not count."""
     env = environ if environ is not None else os.environ
-    return [Path(p.strip()).resolve() for p in env.get(ROOTS_ENV, "").split(os.pathsep)
-            if p.strip()]
+    folders = [local_path(os.path.abspath(p.strip()))
+               for p in env.get(ROOTS_ENV, "").split(os.pathsep) if p.strip()]
+    return [folder for folder in folders if folder]
+
+
+def local_path(text: str) -> Path | None:
+    """The normal form of a full path, or None for a network or device path.
+
+    It looks at the text only. On Windows, opening a network path can sign in to a foreign server.
+    """
+    if sys.platform != "win32":
+        return Path(os.path.normpath(text)) if text.startswith("/") else None
+    if not DRIVE.match(text):
+        return None
+    # Again after the call, because it turns a name such as NUL into a device path. A second colon
+    # names a stream of a file or folder, which could hide a link.
+    text = os.path.abspath(text)
+    return Path(text) if DRIVE.match(text) and ":" not in text[2:] else None
+
+
+def find_image(text: str, roots: list[Path]) -> Path:
+    """The regular file that a path names, or ValueError or OSError.
+
+    ``Path.resolve`` would open whatever the path or a link in it names, so this follows each link
+    itself, and only after its target was found to be inside an allowed folder.
+    """
+    # A folder can itself be reached through a link, so its real place counts as well.
+    resolved = [local_path(str(root.resolve())) for root in roots]
+    folders = [*roots, *(root for root in resolved if root)]
+    for _ in range(MAX_LINKS):
+        path = local_path(text)
+        inside = [folder for folder in folders if path and path.is_relative_to(folder)]
+        if path is None or not inside:
+            break
+        current = max(inside, key=lambda folder: len(folder.parts))
+        names = path.relative_to(current).parts
+        for index, name in enumerate(names):
+            current /= name
+            info = os.lstat(current)
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) & NAME_SURROGATE:
+                target = os.readlink(current)
+                # Windows gives the target of a junction in this long form.
+                if target.startswith("\\\\?\\") and DRIVE.match(target, 4):
+                    target = target[4:]
+                text = os.path.join(current.parent, target, *names[index + 1:])
+                break
+        else:
+            if names and stat.S_ISREG(info.st_mode):
+                return current
+            break
+    raise ValueError("not a regular file in an allowed folder")
 
 
 def image_size(data: bytes) -> tuple[str, int, int] | None:
@@ -97,20 +153,20 @@ def load_images(images: dict[str, Any], roots: list[Path]) -> dict[str, LoadedIm
         else:
             raw_path = (source.get("path") if isinstance(source, dict)
                         and set(source) == {"path"} else source)
+            if not isinstance(raw_path, str):
+                raise error("invalid_input", "Expected an image path or a base64 image asset.")
             if not roots:
-                raise error("images_disabled", f"Local paths require {ROOTS_ENV}.")
-            if not isinstance(raw_path, str) or not Path(raw_path).is_absolute():
-                raise error("invalid_input", "Image paths must be absolute.")
+                raise error("images_disabled", f"Local paths need a local folder in {ROOTS_ENV}.")
             try:
-                path = Path(raw_path).resolve(strict=True)
-                if not any(path.is_relative_to(root.resolve()) for root in roots):
-                    raise error("invalid_input", "Image is outside the allowed directories.")
-                if not path.is_file():
-                    raise error("invalid_input", "Image must be a regular file.")
+                path = find_image(raw_path, roots)
                 with path.open("rb") as file:
                     data = file.read(MAX_IMAGE_BYTES + 1)
             except (OSError, ValueError, RuntimeError) as exc:
-                raise error("invalid_input", "Image file could not be read.") from exc
+                # One text for every reason, so that it does not show which files exist.
+                raise error(
+                    "invalid_input",
+                    f"Image paths must be absolute and name a readable file in {ROOTS_ENV}.",
+                ) from exc
         if len(data) > MAX_IMAGE_BYTES:
             raise error("request_too_large", "Image exceeds 16 MiB.")
         info = image_size(data)

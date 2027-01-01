@@ -324,6 +324,9 @@ def prepare_request(
     validate_request(validated_state, questions, request_model, long_context=long_context)
     if images is not None and assets is not None:
         raise error("invalid_input", "Pass assets or the legacy images map, not both.")
+    if isinstance(images, dict) and not all(isinstance(path, str) for path in images.values()):
+        raise error("invalid_input", "images must map each alias to a path.",
+                    next_steps=["Pass image data in assets."])
     sources = assets if assets is not None else images
     has_box = any(isinstance(spec, dict) and spec.get("type") == "box"
                   for spec in questions.values())

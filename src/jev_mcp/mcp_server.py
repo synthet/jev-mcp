@@ -12,7 +12,7 @@ from typing import Annotated, Any
 
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
-from pydantic import Field
+from pydantic import Field, WithJsonSchema
 
 from .client import JevClient, default_model, default_timeout, resolve_api_key
 from .dotenv_util import ENV_FILE_POINTERS, load_credential_env, service_settings
@@ -41,8 +41,11 @@ INSTRUCTIONS = (
 )
 # The images of one request as base64, and the longest text next to them.
 MAX_BODY_BYTES = MAX_TOTAL_BYTES * 4 // 3 + 8 * 1024 * 1024
+# The client code checks that these are strings, and stops at the first one that is not. The MCP
+# library would describe every wrong entry, and 15 MiB of them took 2.3 GB.
+ImagePath = Annotated[Any, WithJsonSchema({"type": "string"})]
 Images = Annotated[
-    dict[str, str] | None,
+    dict[str, ImagePath] | None,
     Field(description=(
         'Optional {alias: local PNG/JPEG path}; reference as "{{image:alias}}" in state.'
     )),

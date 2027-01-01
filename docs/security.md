@@ -41,8 +41,11 @@ Every client that has the bearer uses the same API key and the same image folder
 ## Hard rules
 
 Image export is opt-in per request (`allow_images=true`). Local files additionally require
-resolved roots in `JEV_IMAGE_ROOTS`; symlink/junction escapes, malformed images and excessive
+roots in `JEV_IMAGE_ROOTS`; symlink/junction escapes, malformed images and excessive
 request expansion are rejected before SDK calls. Base64 assets do not grant filesystem access.
+A path is checked as text before anything opens it, and so is the target of each link in it, because
+opening a network path on Windows can sign in to a foreign server. Missing and forbidden files give
+the same error.
 Only image bytes enter SDK assets; paths and evaluator-only annotations are excluded.
 Bounded multipart/response transport and existing cancellation/cleanup remain in effect.
 
