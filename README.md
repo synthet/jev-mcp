@@ -52,8 +52,9 @@ on this computer. It is meant for a gateway that starts the server and gives it 
 The MCP path is `/mcp`. `/healthCheck` answers `ok` without a bearer. Two things differ from stdio:
 
 - The API key comes from the process environment or from a file that `JEV_ENV_FILE` or `DOTENV_PATH`
-  names with its full path. If both name a file, the one of `JEV_ENV_FILE` wins. The files are read for
-  each call, so a changed key counts at once. No other `.env` file is read.
+  names with its full path. If both files set the same name, the one of `JEV_ENV_FILE` wins, and
+  `JEV_TOKEN` always comes before `TYPESAFE_API_KEY`. The files are read for each call, so a changed
+  key counts at once. No other `.env` file is read.
 - Such a file can only set `JEV_TOKEN`, `TYPESAFE_API_KEY`, `JEV_MODEL` and `JEV_TIMEOUT_SECONDS`.
   `JEV_IMAGE_ROOTS` and the variables above count only in the process environment.
   Names in the file must be in upper case, except on Windows, where the case does not matter.
