@@ -8,6 +8,7 @@ from functools import partial
 from typing import Any, Protocol
 
 import anyio
+import anyio.lowlevel
 from pydantic import ValidationError
 
 from .errors import JevMcpError, error
@@ -48,8 +49,10 @@ def resolve_api_key(environ: dict[str, str] | None = None) -> str:
         "missing_credential",
         "No TypeSafe API key found in the environment.",
         next_steps=[
-            "Set JEV_TOKEN (preferred) or TYPESAFE_API_KEY in the environment.",
-            "Copy env.example to .env and fill in the key; never commit secrets.",
+            "Set JEV_TOKEN (preferred) or TYPESAFE_API_KEY in the environment, or in the file that "
+            "JEV_ENV_FILE names with its full path.",
+            "Only in stdio mode, a .env file in the project folder works too (see env.example). "
+            "Never commit secrets.",
         ],
     )
 
@@ -267,6 +270,9 @@ class JevClient:
                 assets=assets, allow_images=allow_images, long_context=long_context,
             )
         )
+        # A thread cannot be cancelled. If the client left in the meantime, end here, before the
+        # call that costs money.
+        await anyio.lowlevel.checkpoint_if_cancelled()
         from typesafe_sdk import AsyncTypeSafeClient
 
         kwargs = dict(api_key=self.api_key, model=self.model, timeout=self.timeout_seconds)

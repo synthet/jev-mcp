@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from .errors import error
@@ -24,6 +25,9 @@ def read_dotenv(path: Path) -> dict[str, str]:
             line = line[len("export ") :].strip()
         key, value = line.split("=", 1)
         key = key.strip()
+        if sys.platform == "win32":
+            # As in the environment there, where the case of a name does not count.
+            key = key.upper()
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
             value = value[1:-1]

@@ -26,7 +26,8 @@ logger = logging.getLogger("uvicorn.error")
 LOOPBACK = "127.0.0.1"
 PATH = "/mcp"
 HEALTH = "/healthCheck"
-# Open requests get this long to finish after a stop signal.
+# After a stop signal, open requests of clients with protocol 2026-07-28 get this long to finish.
+# Those of older clients are cut off at once, because the library ends their event streams.
 GRACE_SECONDS = 2
 # A tool that hangs in a thread cannot be cancelled, so the process ends without it.
 STOP_SECONDS = 4.0

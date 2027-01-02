@@ -10,6 +10,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any
 
+import anyio.to_thread
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
 from pydantic import Field, WithJsonSchema
@@ -42,7 +43,7 @@ INSTRUCTIONS = (
 # The images of one request as base64, and the longest text next to them.
 MAX_BODY_BYTES = MAX_TOTAL_BYTES * 4 // 3 + 8 * 1024 * 1024
 # The client code checks that these are strings, and stops at the first one that is not. The MCP
-# library would describe every wrong entry, and 15 MiB of them took 2.3 GB.
+# library would describe every wrong entry, and 1.2 MiB of them took 145 MiB.
 ImagePath = Annotated[Any, WithJsonSchema({"type": "string"})]
 Images = Annotated[
     dict[str, ImagePath] | None,
@@ -97,10 +98,9 @@ def create_server(
     async def result(**kwargs: Any) -> Any:
         try:
             try:
-                payload: ToolEnvelope = {
-                    "ok": True,
-                    "result": await get_client().asystem_one(**kwargs),
-                }
+                # In a thread, because it can read the key file, and that can be on a slow drive.
+                service = await anyio.to_thread.run_sync(get_client)
+                payload: ToolEnvelope = {"ok": True, "result": await service.asystem_one(**kwargs)}
             except JevMcpError as exc:
                 payload = {"ok": False, "error": exc.as_dict()}
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
