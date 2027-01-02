@@ -13,7 +13,8 @@ All notable changes to this project are documented here. Format follows
 ### Changed
 
 - An image path must start with a folder in `JEV_IMAGE_ROOTS`, as written there or as its real location.
-  A path that reaches the folder through a link outside of it is now refused.
+  A path that reaches the folder through a link outside of it is now refused. So is one with a
+  short name such as `PROGRA~1` for the folder, unless it is written so there, and one with `\\?\` in front.
 - HTTP mode on Windows: names in the key file count in any case, as in stdio mode.
 - The error for a missing key says where the key can be in HTTP mode.
 
