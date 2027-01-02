@@ -7,6 +7,7 @@ import logging
 import os
 import struct
 import sys
+import time
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
@@ -200,6 +201,10 @@ NETWORK = [
 ]
 
 
+# The names of links in these tests. The system follows a link by itself when it gets a longer path.
+LINKS = {"net", "out", "first", "in", "x ", "y..", "NUL"}
+
+
 class Touched(BaseException):
     """Something opened a path that it must not. A handler for ordinary errors does not catch it."""
 
@@ -208,17 +213,24 @@ class Touched(BaseException):
 def secret(tmp_path: Path, monkeypatch) -> Path:
     """A folder next to the allowed one. Opening it, or a network path, ends the test.
 
+    So does a path that goes on below a link, because that opens the target of the link.
     The stand-in comes before the functions that Python, and so pathlib, asks the system with.
     """
     folder = tmp_path / "secret"
     folder.mkdir()
     (folder / "a.png").write_bytes(png(300, 300))
+    allowed = tmp_path / "allowed"
+
+    def below_a_link(path: Path) -> bool:
+        return path.is_relative_to(allowed) and not LINKS.isdisjoint(
+            path.parent.parts[len(allowed.parts):])
 
     def guarded(function):
         def call(path, *args, **kwargs):
             if isinstance(path, str | os.PathLike):
                 text = os.fspath(path).replace("/", "\\")
-                if text.startswith(("\\\\", "\\??\\")) or Path(path).is_relative_to(folder):
+                if (text.startswith(("\\\\", "\\??\\")) or Path(path).is_relative_to(folder)
+                        or below_a_link(Path(path))):
                     raise Touched(f"{function.__name__}: {path}")
             return function(path, *args, **kwargs)
         return call
@@ -261,8 +273,8 @@ def refusal(source: Any, *roots: Path) -> dict[str, Any]:
     lambda path: os.readlink(path),
     lambda path: builtins.open(path, "rb").close(),
 ], ids=["resolve", "stat", "exists", "is_file", "read", "lstat", "readlink", "open"])
-def test_the_stand_in_stops_every_way_to_open_a_path(secret: Path, touch):
-    for path in (*NETWORK, str(secret / "a.png")):
+def test_the_stand_in_stops_every_way_to_open_a_path(root: Path, secret: Path, touch):
+    for path in (*NETWORK, str(secret / "a.png"), str(root / "net" / "a.png")):
         with pytest.raises(Touched):
             touch(path)
 
@@ -311,6 +323,36 @@ def test_a_link_out_of_the_allowed_folder_is_not_followed(root: Path, secret: Pa
     expected = refusal(str(root / "missing.png"), root)
     for path in ("out/a.png", "out/missing.png", "out", "first/a.png"):
         assert refusal(str(root / path), root) == expected, path
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows changes such names")
+@pytest.mark.parametrize("name", ["x ", "y..", "NUL"])
+def test_a_link_with_a_name_that_windows_changes_is_not_followed(
+    root: Path, secret: Path, name: str
+):
+    import _winapi
+
+    # For "x " Windows looks at the folder "x" when the name is the last one of a path, and at the
+    # link when more follows. Only the long form of a path can create such a name.
+    if name != "NUL":
+        (root / name.rstrip(" .")).mkdir()
+    at = f"\\\\?\\{root}\\{name}"
+    _winapi.CreateJunction(str(secret), at)
+    try:
+        expected = refusal(str(root / "missing.png"), root)
+        for file in ("a.png", "missing.png"):
+            assert refusal(f"{root}\\{name}\\{file}", root) == expected
+    finally:
+        os.rmdir(at)
+
+
+def test_a_very_long_path_is_refused_quickly(root: Path, secret: Path):
+    expected = refusal(str(root / "missing.png"), root)
+    start = time.perf_counter()
+    for folder in (root, root.parent):
+        assert refusal(f"{folder}/" + "a/" * 30_000 + "a.png", root) == expected
+    # It took more than 10 s when the time grew with the square of the length.
+    assert time.perf_counter() - start < 2
 
 
 @pytest.mark.parametrize("target", [*NETWORK, r"\host.invalid\share", "..", "../.."])

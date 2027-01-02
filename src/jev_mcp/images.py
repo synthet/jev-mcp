@@ -85,13 +85,21 @@ def find_image(text: str, roots: list[Path]) -> Path:
     folders = [*roots, *(root for root in resolved if root)]
     for _ in range(MAX_LINKS):
         path = local_path(text)
-        inside = [folder for folder in folders if path and path.is_relative_to(folder)]
-        if path is None or not inside:
+        if path is None:
+            break
+        # Not is_relative_to: its time grows with the square of the length of the path.
+        inside = [folder for folder in folders
+                  if Path(*path.parts[:len(folder.parts)]) == folder]
+        if not inside:
             break
         current = max(inside, key=lambda folder: len(folder.parts))
-        names = path.relative_to(current).parts
+        names = path.parts[len(current.parts):]
         for index, name in enumerate(names):
             current /= name
+            # Windows drops a space or dots at the end of a path and turns NUL into a device. So it
+            # would look at something else here than on the way to the file, and miss a link.
+            if os.path.abspath(current) != str(current):
+                raise ValueError("a name that Windows changes")
             info = os.lstat(current)
             if stat.S_ISLNK(info.st_mode) or getattr(info, "st_reparse_tag", 0) & NAME_SURROGATE:
                 target = os.readlink(current)
