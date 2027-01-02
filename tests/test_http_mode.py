@@ -28,13 +28,17 @@ from mcp.client.streamable_http import streamable_http_client
 from PIL import Image
 
 import jev_mcp
+from jev_mcp.dotenv_util import SERVICE_SETTINGS, service_settings
+from jev_mcp.errors import error
 from jev_mcp.http_mode import new_event_loop
+from jev_mcp.mcp_server import create_server
 
 ROOT = Path(__file__).resolve().parents[1]
 TOKEN = "test-bearer"
 QUESTION = {"state": "a", "instructions": "b?"}
 # The real server with a stand-in for the TypeSafe client. The answer names the key in use, and
-# how much image data arrived. A state of "slow" keeps the preparation of a request busy.
+# how much image data arrived. A state of "slow" keeps the preparation of a request busy. Each call
+# adds its state to a file in the working directory.
 FAKE_SERVICE = """
 import time
 import typesafe_sdk
@@ -46,6 +50,8 @@ class FakeSdk:
         self.seen = f"{api_key} {model}"
 
     async def system_one(self, *, questions, assets=None, **kwargs):
+        with open("calls.txt", "a") as file:
+            file.write(kwargs["state"] + "\\n")
         size = sum(len(image.data) for image in (assets or {}).values())
         nouls = {name: SimpleNamespace(noul=0.5) for name in questions}
         return SimpleNamespace(
@@ -157,6 +163,25 @@ async def ask(port: int, **arguments) -> dict:
     http_client, session = connect(port)
     async with http_client, session as client:
         return (await client.call_tool("jev_noul", QUESTION | arguments)).structured_content
+
+
+def send_call(port: int, state: str, version: str = "2025-11-25") -> http.client.HTTPConnection:
+    """A tool call over a plain connection, so that the test can leave before the answer."""
+    call = {"name": "jev_noul", "arguments": QUESTION | {"state": state}}
+    headers = {
+        "Authorization": f"Bearer {TOKEN}",
+        "Accept": "application/json, text/event-stream",
+        "Content-Type": "application/json",
+        "MCP-Protocol-Version": version,
+    }
+    if version == "2026-07-28":
+        headers |= {"Mcp-Method": "tools/call", "Mcp-Name": "jev_noul"}
+        meta = {"protocolVersion": version, "clientCapabilities": {}}
+        call["_meta"] = {f"io.modelcontextprotocol/{name}": value for name, value in meta.items()}
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call})
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    connection.request("POST", "/mcp", body, headers)
+    return connection
 
 
 both_starts = pytest.mark.parametrize("start", ["module", "script"])
@@ -367,16 +392,50 @@ async def test_a_slow_request_does_not_hold_up_another_client(server):
     assert (await waiting)["ok"]
 
 
+def test_a_client_that_leaves_before_the_paid_call_causes_none(server, tmp_path: Path):
+    versions = ("2025-11-25", "2026-07-28")
+    for version in versions:
+        stays = send_call(server.port, "stays", version)
+        assert b"test-key" in stays.getresponse().read()
+        stays.close()
+    leaving = [send_call(server.port, "slow", version) for version in versions]
+    time.sleep(1)
+    for connection in leaving:
+        connection.close()
+    # The preparation takes 3 seconds, and nothing can stop it on the way.
+    time.sleep(3)
+    assert (tmp_path / "calls.txt").read_text().split() == ["stays", "stays"]
+
+
+async def test_a_key_file_that_takes_long_does_not_hold_up_others():
+    def slow_client():
+        time.sleep(0.5)
+        raise error("missing_credential", "No key.")
+
+    async with Client(create_server(client_factory=slow_client)) as client:
+        call = asyncio.create_task(client.call_tool("jev_noul", QUESTION))
+        longest = 0.0
+        while not call.done():
+            before = time.monotonic()
+            await asyncio.sleep(0.01)
+            longest = max(longest, time.monotonic() - before)
+        assert (await call).structured_content["error"]["code"] == "missing_credential"
+    assert longest < 0.4
+
+
+def test_names_in_a_key_file_count_in_any_case_on_windows(tmp_path: Path, monkeypatch):
+    for name in (*SERVICE_SETTINGS, "DOTENV_PATH"):
+        monkeypatch.delenv(name, raising=False)
+    path = tmp_path / "keys.env"
+    path.write_text("jev_token=first\nJEV_TOKEN=second\nJev_Model=jev-1.13.0\n", encoding="utf-8")
+    monkeypatch.setenv("JEV_ENV_FILE", str(path))
+    windows = {"JEV_TOKEN": "first", "JEV_MODEL": "jev-1.13.0"}
+    assert service_settings() == (windows if sys.platform == "win32" else {"JEV_TOKEN": "second"})
+
+
 def test_a_stop_does_not_wait_for_a_call_that_hangs(server):
-    call = {"name": "jev_noul", "arguments": QUESTION | {"state": "hang"}}
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": call})
-    connection = http.client.HTTPConnection("127.0.0.1", server.port, timeout=1)
-    headers = {
-        "Authorization": f"Bearer {TOKEN}",
-        "Accept": "application/json, text/event-stream",
-        "Content-Type": "application/json",
-    }
-    connection.request("POST", "/mcp", body, headers)
+    connection = send_call(server.port, "hang")
+    connection.sock.settimeout(1)
     with pytest.raises(TimeoutError):
         connection.getresponse().read()
     stop = signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGTERM

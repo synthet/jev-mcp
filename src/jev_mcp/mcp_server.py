@@ -10,6 +10,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated, Any
 
+import anyio.to_thread
 from mcp.server import MCPServer
 from mcp.types import CallToolResult, Icon, TextContent, ToolAnnotations
 from pydantic import Field, WithJsonSchema
@@ -97,10 +98,9 @@ def create_server(
     async def result(**kwargs: Any) -> Any:
         try:
             try:
-                payload: ToolEnvelope = {
-                    "ok": True,
-                    "result": await get_client().asystem_one(**kwargs),
-                }
+                # In a thread, because it can read the key file, and that can be on a slow drive.
+                service = await anyio.to_thread.run_sync(get_client)
+                payload: ToolEnvelope = {"ok": True, "result": await service.asystem_one(**kwargs)}
             except JevMcpError as exc:
                 payload = {"ok": False, "error": exc.as_dict()}
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
