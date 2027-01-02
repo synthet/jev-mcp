@@ -51,7 +51,7 @@ class FakeSdk:
 
     async def system_one(self, *, questions, assets=None, **kwargs):
         with open("calls.txt", "a") as file:
-            file.write(kwargs["state"] + "\\n")
+            file.write(f"{kwargs['state']}\\n")
         size = sum(len(image.data) for image in (assets or {}).values())
         nouls = {name: SimpleNamespace(noul=0.5) for name in questions}
         return SimpleNamespace(
