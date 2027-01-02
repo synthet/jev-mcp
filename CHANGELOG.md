@@ -27,8 +27,8 @@ All notable changes to this project are documented here. Format follows
 - Image paths on the network and device paths are refused before anything opens them, also as folders in
   `JEV_IMAGE_ROOTS` and as targets of links. Opening one could show the Windows sign-in to a foreign server.
 - A missing and a forbidden image file give the same error.
-- Wrongly typed `images` entries get one short error. Before, 15 MiB of them took 2.3 GB of memory and gave
-  an answer of 270 MB.
+- Wrongly typed `images` entries get one short error. Before, 1.2 MiB of them took 145 MiB of memory and
+  gave an answer of 17 MB.
 
 ## [0.6.1] — 2026-12-25
 

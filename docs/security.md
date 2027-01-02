@@ -36,7 +36,8 @@ One process answers several local clients, so it checks every request itself, be
 - No `.env` file can turn the mode on, choose the port or bearer, or open an image folder.
 - It keeps no sessions and nothing between two calls.
 
-Every client that has the bearer uses the same API key and the same image folders.
+Every client that has the bearer uses the same API key and the same image folders. The server does not
+limit the number of paid calls, so any program with the bearer can spend without a stop.
 
 ## Hard rules
 

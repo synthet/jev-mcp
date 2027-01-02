@@ -43,7 +43,7 @@ INSTRUCTIONS = (
 # The images of one request as base64, and the longest text next to them.
 MAX_BODY_BYTES = MAX_TOTAL_BYTES * 4 // 3 + 8 * 1024 * 1024
 # The client code checks that these are strings, and stops at the first one that is not. The MCP
-# library would describe every wrong entry, and 15 MiB of them took 2.3 GB.
+# library would describe every wrong entry, and 1.2 MiB of them took 145 MiB.
 ImagePath = Annotated[Any, WithJsonSchema({"type": "string"})]
 Images = Annotated[
     dict[str, ImagePath] | None,
